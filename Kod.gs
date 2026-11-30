@@ -8,9 +8,11 @@
    QURAŞDIRMA: README.md-dəki addımlara baxın.
    ===================================================================== */
 const ADMIN_PASS = 'BURAYA-PANEL-SIFRESI'; /* 🔐 Müəllim panelinin şifrəsi — buraya özünüz yazın */
+const PDF_KEY = 'BURAYA-PDF-ACARI'; /* 📄 Topic Vocabulary PDF açarı — Samir müəllimə göndərilən Kod.gs-də yazılıb */
 const TRIAL_DAYS = 5, PAY_MONTHS = 6;
 const DAY = 864e5;
-const UL = ['Telefon', 'Ad', 'Soyad', 'Qeydiyyat tarixi', 'Son giriş', 'Bloklanıb', 'Blok növü', 'Ödəniş tarixi', 'Müəllim', 'İstisna', 'Cihaz'];
+const UL = ['Telefon', 'Ad', 'Soyad', 'Qeydiyyat tarixi', 'Son giriş', 'Bloklanıb', 'Blok növü', 'Ödəniş tarixi', 'Müəllim', 'İstisna', 'Cihaz', 'PDF icazəsi'];
+const pdfKeyOk = () => PDF_KEY && PDF_KEY.indexOf('BURAYA') < 0 ? PDF_KEY : '';
 const DF = 'dd.mm.yyyy hh:mm';
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -31,6 +33,7 @@ function usersSheet() {
   const ss = SpreadsheetApp.getActive();
   let s = ss.getSheetByName('İstifadəçilər');
   if (!s) { s = ss.insertSheet('İstifadəçilər'); s.appendRow(UL); s.getRange(1, 1, 1, UL.length).setFontWeight('bold'); s.setFrozenRows(1); s.setColumnWidth(1, 110); }
+  if (String(s.getRange(1, UL.length).getValue()) !== UL[UL.length - 1]) s.getRange(1, UL.length).setValue(UL[UL.length - 1]).setFontWeight('bold');
   return s;
 }
 function allRows(s) {
@@ -38,7 +41,7 @@ function allRows(s) {
   return n > 0 ? s.getRange(2, 1, n, UL.length).getValues() : [];
 }
 function findRow(v, tel) { for (let i = 0; i < v.length; i++) if (cleanTel(v[i][0]) === tel) return i; return -1; }
-const toObj = r => ({ tel: cleanTel(r[0]), ad: String(r[1]), soyad: String(r[2]), qeyd: ms(r[3]), son: ms(r[4]), blok: isTrue(r[5]), ab: String(r[6] || ''), pay: ms(r[7]), tch: isTrue(r[8]), ex: isTrue(r[9]) });
+const toObj = r => ({ tel: cleanTel(r[0]), ad: String(r[1]), soyad: String(r[2]), qeyd: ms(r[3]), son: ms(r[4]), blok: isTrue(r[5]), ab: String(r[6] || ''), pay: ms(r[7]), tch: isTrue(r[8]), ex: isTrue(r[9]), pdf: isTrue(r[11]) });
 
 /* qayda: bloklanıbmı? (lazım olsa sətri yeniləyir) */
 function ruleBlocked(r, now) {
@@ -66,13 +69,13 @@ function ping(o, now) {
     const j = dev ? v.findIndex(x => String(x[10]) === dev) : -1;   /* eyni cihaz, yeni nömrə: köhnə hesabın vəziyyəti keçir */
     const same = j >= 0 ? v[j] : null;
     r = ["'" + tel, String(o.ad || '').slice(0, 60), String(o.soyad || '').slice(0, 60), dt(same ? ms(same[3]) : (+o.qeyd && +o.qeyd <= now ? +o.qeyd : now)), new Date(now),
-      same ? isTrue(same[5]) : false, same ? String(same[6] || '') : '', same ? same[7] : '', false, false, dev];
+      same ? isTrue(same[5]) : false, same ? String(same[6] || '') : '', same ? same[7] : '', false, false, dev, false];
     i = v.length; v.push(r);
   } else { r = v[i]; r[4] = new Date(now); if (!r[10] && o.dev) r[10] = String(o.dev).slice(0, 20); r[0] = "'" + tel; }
   const b = ruleBlocked(r, now);
   writeRow(s, i, r);
   dvNote_(tel, o.dev, o.dn, now); /* 📱 cihaz */
-  return { ok: true, blok: b, tch: isTrue(r[8]) };
+  return { ok: true, blok: b, tch: isTrue(r[8]), pk: (isTrue(r[11]) || isTrue(r[8])) ? pdfKeyOk() : '' };
 }
 
 /* müəllim əməliyyatları */
@@ -84,6 +87,7 @@ function setUser(o, now) {
   if (o.a === 'pay') { if (o.v) { r[7] = new Date(now); r[5] = false; r[6] = ''; } else { r[7] = ''; } }
   if (o.a === 'block') { r[5] = !!o.v; r[6] = o.v ? 'əl' : ''; if (!o.v) r[9] = true; }
   if (o.a === 'tch') { r[8] = !!o.v; if (o.v) { r[5] = false; r[6] = ''; } }
+  if (o.a === 'pdf') { r[11] = !!o.v; }                      /* 📄 PDF icazəsi */
   if (o.a === 'ren') { r[1] = String(o.ad || r[1]).slice(0, 60); r[2] = String(o.soyad || r[2]).slice(0, 60); }
   writeRow(s, i, r);
   return { ok: true };
@@ -201,7 +205,8 @@ function doPost(e) {
     if (o.a === 'fbs') return out({ ok: true, rows: fbRows() });
     if (o.a === 'fbset') return out(fbSet(o, now));
     if (o.a === 'users') return out({ ok: true, rows: listUsers(now) });
-    if (['pay', 'block', 'tch', 'ren', 'del'].indexOf(o.a) >= 0) return out(setUser(o, now));
+    if (o.a === 'pdfk') return out({ ok: true, pk: pdfKeyOk() });
+    if (['pay', 'block', 'tch', 'ren', 'del', 'pdf'].indexOf(o.a) >= 0) return out(setUser(o, now));
     if (o.a === 'cfg') { const c = cfgGet(); if (typeof o.link === 'string') c.link = o.link.slice(0, 300);
       if (o.note !== undefined) c.note = o.note ? { on: o.note.on !== false, t: String(o.note.t || '').slice(0, 40), x: String(o.note.x || '').slice(0, 600), at: +o.note.at || now } : null;
       cfgSet(c); return out({ ok: true }); }
