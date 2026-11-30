@@ -164,10 +164,25 @@ function vocabSet(txt) {
   s.getRange('C1').setValue(parts.length);
 }
 
+/* ✏️ Reading sualları: müəllimin düzəlişləri "Ayarlar" vərəqinin D sütununda saxlanılır */
+function rqxGet() {
+  const s = cfgSheet(), n = +s.getRange('D1').getValue() || 0;
+  if (!n) return {};
+  try { return JSON.parse(s.getRange(2, 4, n, 1).getValues().map(r => String(r[0])).join('')); } catch (e) { return {}; }
+}
+function rqxSet(m) {
+  const s = cfgSheet(), txt = JSON.stringify(m), parts = [];
+  for (let i = 0; i < txt.length; i += 45000) parts.push([txt.slice(i, i + 45000)]);
+  const old = +s.getRange('D1').getValue() || 0;
+  if (old > parts.length) s.getRange(2 + parts.length, 4, old - parts.length, 1).clearContent();
+  s.getRange(2, 4, parts.length, 1).setNumberFormat('@').setValues(parts);
+  s.getRange('D1').setValue(parts.length);
+}
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.a === 'cfg') return out({ ok: true, cfg: cfgGet() });
   if (p.a === 'vocab') { const c = cfgGet(); return out({ ok: true, ver: c.ver || 0, vocab: vocabGet() }); }
+  if (p.a === 'rqx') return out({ ok: true, x: rqxGet() });
   return out({ ok: true, app: 'MİQ və Sertifikasiya Hazırlığı' });
 }
 function doPost(e) {
@@ -205,6 +220,8 @@ function doPost(e) {
     if (o.a === 'fbs') return out({ ok: true, rows: fbRows() });
     if (o.a === 'fbset') return out(fbSet(o, now));
     if (o.a === 'users') return out({ ok: true, rows: listUsers(now) });
+    if (o.a === 'rqset') { const m = rqxGet(), id = String(o.id || '').slice(0, 120); if (!id) return out({ ok: false, error: 'id' });
+      if (o.v) m[id] = o.v; else delete m[id]; rqxSet(m); return out({ ok: true }); }
     if (o.a === 'pdfk') return out({ ok: true, pk: pdfKeyOk() });
     if (['pay', 'block', 'tch', 'ren', 'del', 'pdf'].indexOf(o.a) >= 0) return out(setUser(o, now));
     if (o.a === 'cfg') { const c = cfgGet(); if (typeof o.link === 'string') c.link = o.link.slice(0, 300);
