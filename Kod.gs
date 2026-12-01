@@ -11,7 +11,7 @@ const ADMIN_PASS = 'BURAYA-PANEL-SIFRESI'; /* 🔐 Müəllim panelinin şifrəsi
 const PDF_KEY = 'BURAYA-PDF-ACARI'; /* 📄 Topic Vocabulary PDF açarı — Samir müəllimə göndərilən Kod.gs-də yazılıb */
 const TRIAL_DAYS = 5, PAY_MONTHS = 6;
 const DAY = 864e5;
-const UL = ['Telefon', 'Ad', 'Soyad', 'Qeydiyyat tarixi', 'Son giriş', 'Bloklanıb', 'Blok növü', 'Ödəniş tarixi', 'Müəllim', 'İstisna', 'Cihaz', 'PDF icazəsi'];
+const UL = ['Telefon', 'Ad', 'Soyad', 'Qeydiyyat tarixi', 'Son giriş', 'Bloklanıb', 'Blok növü', 'Ödəniş tarixi', 'Müəllim', 'İstisna', 'Cihaz', 'PDF icazəsi', 'İrəliləyiş'];
 const pdfKeyOk = () => PDF_KEY && PDF_KEY.indexOf('BURAYA') < 0 ? PDF_KEY : '';
 const DF = 'dd.mm.yyyy hh:mm';
 
@@ -41,7 +41,7 @@ function allRows(s) {
   return n > 0 ? s.getRange(2, 1, n, UL.length).getValues() : [];
 }
 function findRow(v, tel) { for (let i = 0; i < v.length; i++) if (cleanTel(v[i][0]) === tel) return i; return -1; }
-const toObj = r => ({ tel: cleanTel(r[0]), ad: String(r[1]), soyad: String(r[2]), qeyd: ms(r[3]), son: ms(r[4]), blok: isTrue(r[5]), ab: String(r[6] || ''), pay: ms(r[7]), tch: isTrue(r[8]), ex: isTrue(r[9]), pdf: isTrue(r[11]) });
+const toObj = r => ({ tel: cleanTel(r[0]), ad: String(r[1]), soyad: String(r[2]), qeyd: ms(r[3]), son: ms(r[4]), blok: isTrue(r[5]), ab: String(r[6] || ''), pay: ms(r[7]), tch: isTrue(r[8]), ex: isTrue(r[9]), pdf: isTrue(r[11]), prog: String(r[12] || '') });
 
 /* qayda: bloklanıbmı? (lazım olsa sətri yeniləyir) */
 function ruleBlocked(r, now) {
@@ -69,7 +69,7 @@ function ping(o, now) {
     const j = dev ? v.findIndex(x => String(x[10]) === dev) : -1;   /* eyni cihaz, yeni nömrə: köhnə hesabın vəziyyəti keçir */
     const same = j >= 0 ? v[j] : null;
     r = ["'" + tel, String(o.ad || '').slice(0, 60), String(o.soyad || '').slice(0, 60), dt(same ? ms(same[3]) : (+o.qeyd && +o.qeyd <= now ? +o.qeyd : now)), new Date(now),
-      same ? isTrue(same[5]) : false, same ? String(same[6] || '') : '', same ? same[7] : '', false, false, dev, false];
+      same ? isTrue(same[5]) : false, same ? String(same[6] || '') : '', same ? same[7] : '', false, false, dev, false, ''];
     i = v.length; v.push(r);
   } else { r = v[i]; r[4] = new Date(now); if (!r[10] && o.dev) r[10] = String(o.dev).slice(0, 20); r[0] = "'" + tel; }
   const b = ruleBlocked(r, now);
@@ -302,10 +302,24 @@ function psHandle(o) {
     else if (cur.v === x.v) { res[k] = cur.t; }
     else { map[k] = { v: psMergeRaw_(x.v, cur.v), t: now }; res[k] = -1; } /* başqa cihaz yeniləyib: birləşdirildi */
   });
-  if (Object.keys(res).length) psSave_(s, r, tel, map);
+  if (Object.keys(res).length) { psSave_(s, r, tel, map); try { psSum_(tel, map); } catch (e) { console.error('sum: ' + e); } }
   return { ok: true, t: res };
 }
 
+/* 📊 müəllim paneli üçün qısa irəliləyiş: bölmə → [bitən task, orta %] */
+function psSum_(tel, map) {
+  const raw = map['miq_sert_v1']; if (!raw || !raw.v) return;
+  let S; try { S = JSON.parse(raw.v); } catch (e) { return; }
+  const R = (S && S.res) || {}, G = { 'Lüğət': ['L:', 'E:', 't:'], 'Topic': ['TL:', 'TE:'], 'Sınaq': ['Q:', 'g:'], 'Grammar': ['GR:'], 'Reading': ['RC:'] }, o = {};
+  Object.keys(G).forEach(g => {
+    let n = 0, sc = 0, m = 0;
+    Object.keys(R).forEach(k => { if (!G[g].some(p => k.indexOf(p) === 0)) return; n++; const v = R[k]; if (v && typeof v === 'object' && +v.t > 0) { sc += (+v.c || 0) / +v.t; m++; } });
+    if (n) o[g] = [n, m ? Math.round(sc / m * 100) : -1];
+  });
+  o.dk = Object.keys(S.dk || {}).length;
+  const us = usersSheet(), rows = allRows(us), i = findRow(rows, tel);
+  if (i >= 0) us.getRange(i + 2, UL.length).setValue(JSON.stringify(o));
+}
 function psUserOK_(tel) { tel = cleanTel(tel); return tel.length === 9 && findRow(allRows(usersSheet()), tel) >= 0; }
 
 /* 📱 CİHAZLAR — hər nömrənin hansı cihazlarda açıldığı ("Cihazlar" vərəqi; Users vərəqinə toxunmur).
