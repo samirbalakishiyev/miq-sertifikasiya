@@ -621,7 +621,7 @@ html.lropen,html.lropen body{overflow:hidden;overscroll-behavior:none}
 .dd{border:1px solid #D7DED9;border-radius:10px;padding:6px 0;text-align:center;font-size:.72rem;color:#667;background:#fff}.dd b{display:block;font-weight:600}.dd span{font-weight:800;font-size:.95rem;color:#334}
 .dd.on{background:#0E4634;border-color:#0E4634;color:#CFE7DA}.dd.on span{color:#fff}.dd.td{outline:2px solid #E8A33D;outline-offset:1px}
 .wkb{display:block;height:6px;border-radius:4px;background:#EEF1EF;margin-top:6px;overflow:hidden}.wkb i{display:block;height:100%;background:linear-gradient(90deg,#E8A33D,#C2410C);border-radius:4px}
-.wkr .tx{width:100%}
+.wkr .tx{width:100%}.tb.abm{background:#E8A33D!important;color:#3A2400!important;border-color:#E8A33D!important;font-weight:800}
 .fgtile{grid-column:1/-1}.fgtile .ic{background:#E8A33D!important;color:#3A2400!important}
 .fgc{background:#0E4634;border-radius:18px;padding:14px 14px 16px;margin-top:4px}
 .fgtop{display:flex;justify-content:space-between;color:#F3D9A4;font-size:.8rem;margin-bottom:8px}
@@ -962,6 +962,8 @@ const DB=(()=>{try{return JSON.parse(document.getElementById("sd").textContent)}
 DB.cfg=DB.cfg||{};delete DB.st;
 const DEF_LINK="https://samirbalakishiyev.github.io/miq-sertifikasiya/";
 function appLink(){return DB.cfg.link||DEF_LINK}
+const DEF_ABMSG="Hörmətli {ad},\n\n\"MİQ və Sertifikasiya Hazırlığı\" tətbiqində pulsuz istifadə müddətiniz bitdiyi üçün hesabınız müvəqqəti bloklanıb.\n\nHesabınızı aktiv etmək üçün abunə paketləri:\n✅ 2 aylıq abunə — cəmi 10 AZN\n✅ 6 aylıq abunə — cəmi 20 AZN\n\n❗ Qeyd: Bu məbləğ aylıq ödəniş deyil. Bir dəfə ödəyirsiniz və bütün müddət boyu tətbiqdən tam istifadə edirsiniz. Məsələn, 10 AZN ödəyib 2 ay, 20 AZN ödəyib 6 ay istifadə edirsiniz.\n\nÖdəniş etdikdən sonra bu nömrəyə xəbər verin, hesabınız dərhal aktiv ediləcək.\n\nHörmətlə, Samir Balakişiyev";
+const abMsg=u=>(DB.cfg.abmsg||DEF_ABMSG).replace(/\{ad\}/g,((u.ad||"")+" "+(u.soyad||"")).trim()||"abunəçi");
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const LK={reg:"miq-reg",blok:"miq-blok",tkey:"miq-tkey",dev:"miq-dev",demo:"miq-demo-users",pv:"miq-pv"};
@@ -1061,7 +1063,7 @@ function regTel(el){el.value=fmtTel(normTel(el.value))}
 const DAY=864e5;
 const dOnly=ms=>{if(!ms)return"—";const d=new Date(+ms);return `${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")}.${d.getFullYear()}`};
 const addMonths=(ms,n)=>{const d=new Date(+ms);d.setMonth(d.getMonth()+n);return d.getTime()};
-const PMS=[3,6,9,12],pmOf=u=>PMS.indexOf(+u.pm)>=0?+u.pm:PAY_MONTHS,pmTxt=m=>m===12?"1 il":m+" ay";
+const PMS=[2,6,9,12],PM_OK=[2,3,6,9,12],pmOf=u=>PM_OK.indexOf(+u.pm)>=0?+u.pm:PAY_MONTHS,pmTxt=m=>m===12?"1 il":m+" ay";
 const payEnd=u=>u.pay?addMonths(u.pay,pmOf(u)):0;
 const isPaid=u=>!!u.pay&&Date.now()<payEnd(u);
 const trialLeft=u=>Math.ceil((+u.qeyd+TRIAL_DAYS*DAY-Date.now())/DAY);
@@ -1185,7 +1187,7 @@ async function tUsers(reload){
      <div class="tbtns">${u.tch?"":pd?`<button class="tb unpay" data-a="pay" data-t="${t}" data-v="0">↺ Ödənişi geri al</button><button class="tb" data-a="payopen" data-t="${t}">⏱ Müddəti dəyiş</button>`:`<button class="tb pay" data-a="payopen" data-t="${t}">💳 Ödəniş edib</button>`}
        ${u.tch?"":`<button class="tb ${u.blok?"open":"blkb"}" data-a="block" data-t="${t}" data-v="${u.blok?0:1}">${u.blok?"✅ Bloku aç":"🚫 Blokla"}</button>`}
        ${u.tch?"":`<button class="tb ${u.pdf?"unpay":"pay"}" data-a="pdf" data-t="${t}" data-v="${u.pdf?0:1}">${u.pdf?"📄 PDF icazəsini götür":"📄 PDF icazəsi ver"}</button>`}
-       <a class="tb wa3" href="https://wa.me/994${t}" target="_blank" rel="noopener">💬 WhatsApp</a><a class="tb" href="tel:+994${t}">📞</a>
+       ${u.tch?"":`<a class="tb wa3 abm" href="https://wa.me/994${t}?text=${encodeURIComponent(abMsg(u))}" target="_blank" rel="noopener">📩 Abunə mesajı göndər</a>`}<a class="tb wa3" href="https://wa.me/994${t}" target="_blank" rel="noopener">💬 WhatsApp</a><a class="tb" href="tel:+994${t}">📞</a>
        <button class="tb" data-a="renopen" data-t="${t}" title="Adı düzəlt">✏️</button>
        <button class="tb" data-a="tch" data-t="${t}" data-v="${u.tch?0:1}">${u.tch?"Müəllimliyi götür":"👩‍🏫 Müəllim et"}</button>
        <button class="tb blkb" data-a="del" data-t="${t}">🗑 Sil</button></div></div>`}).join("")||`<div class="empty">Bu filtrdə heç kim yoxdur.</div>`;
@@ -1197,11 +1199,12 @@ async function tUsers(reload){
    <div class="row" style="margin-bottom:10px"><button class="btn" id="xrl">↻ Yenilə</button><button class="btn ghost" id="xmore">⚙️ Digər</button></div>
    <div id="xmorebox" class="panel" hidden><div class="grid"><button class="btn ghost" id="xed">📝 Lüğət redaktoru</button><button class="btn ghost" id="xrqe">✅ Reading sualları redaktoru</button>
      <div><label class="note" for="xlnv" style="display:block;margin:0 0 4px">Başlıqdakı „Tətbiqin linki“</label><div class="row"><input class="inp" id="xlnv" value="${esc(appLink())}"><button class="btn ghost" id="xlns" style="flex:none">Saxla</button></div></div>
+     <div><label class="note" for="xabm" style="display:block;margin:0 0 4px">📩 Abunə mesajı ({ad} yerinə şagirdin adı-soyadı yazılır)</label><textarea class="inp" id="xabm" rows="12" style="width:100%;font:inherit;line-height:1.45">${esc(DB.cfg.abmsg||DEF_ABMSG)}</textarea><div class="row" style="margin-top:6px"><button class="btn ghost" id="xabs">Saxla</button><button class="btn ghost" id="xabd">Standart mətnə qaytar</button></div></div>
      <button class="btn ghost" id="xpo">🚪 Paneldən çıx</button></div></div>
    <div class="tsrow"><input class="tsearch" id="xq" type="search" autocomplete="off" inputmode="${TU.num?"tel":"search"}" placeholder="Axtar: ad, soyad və ya nömrə…" value="${esc(TU.q)}"><button type="button" class="tb" id="xqn" title="Klaviatura">${TU.num?"🔤 Hərf":"🔢 Rəqəm"}</button></div>
    <p style="margin:0 0 8px;font-weight:800;color:var(--muted)">Göstərilir: <span id="xcnt">${rows.length}</span></p>
    <div class="tlist" id="xlist">${listOf(rows)}</div>
-   <p class="note" style="margin-top:12px">Hər kəs qeydiyyatdan sonra ${TRIAL_DAYS} gün pulsuz istifadə edir, sonra avtomatik bloklanır. „💳 Ödəniş edib“ basanda müddəti seçirsiniz (3, 6, 9 ay və ya 1 il) — blok dərhal açılır və seçilən müddət bitənə qədər bloklanmır. „⏱ Müddəti dəyiş“ ilə sonradan uzatmaq olar. „📄 PDF icazəsi ver“ basanda şagird Lüğət bölməsindəki premium PDF-ləri yükləyə bilir.</p>`;
+   <p class="note" style="margin-top:12px">Hər kəs qeydiyyatdan sonra ${TRIAL_DAYS} gün pulsuz istifadə edir, sonra avtomatik bloklanır. „💳 Ödəniş edib“ basanda müddəti seçirsiniz (2 ay — 10 AZN, 6 ay — 20 AZN, 9 ay və ya 1 il) — blok dərhal açılır və seçilən müddət bitənə qədər bloklanmır. „⏱ Müddəti dəyiş“ ilə sonradan uzatmaq olar. „📄 PDF icazəsi ver“ basanda şagird Lüğət bölməsindəki premium PDF-ləri yükləyə bilir.</p>`;
   wireBack();wirePanelTabs();
   if(!TFB.rows&&!TFB.loading){TFB.loading=1;api({a:"fbs",key:PANEL_KEY}).then(o=>{if(o&&o.ok){TFB.rows=o.rows||[];const t=document.querySelector(".ptabs");if(t&&stack[stack.length-1][0]===tUsers)t.outerHTML=panelTabs("u"),wirePanelTabs()}}).catch(()=>{}).finally(()=>{TFB.loading=0})}
   const g=id=>document.getElementById(id);
@@ -1209,6 +1212,9 @@ async function tUsers(reload){
   g("xrl").onclick=()=>tUsers(true);g("xmore").onclick=()=>{g("xmorebox").hidden=!g("xmorebox").hidden};
   g("xed").onclick=()=>go(editor,"");g("xrqe").onclick=()=>go(rqHome);
   g("xlns").onclick=()=>{const v=g("xlnv").value.trim();if(!/^https?:\/\//.test(v)){toast("Link https:// ilə başlamalıdır");return}DB.cfg.link=v;DIRTY++;saveAll(g("xlns"))};
+  const abSave=async(v,btn)=>{const old=DB.cfg.abmsg;DB.cfg.abmsg=v;btn.disabled=true;try{if(SHEET_URL){const r=await api({a:"cfg",key:PANEL_KEY,abmsg:v});if(!r||!r.ok)throw 0}toast("📩 Mesaj saxlanıldı ✓");tUsers()}catch(e){DB.cfg.abmsg=old;toast("Saxlanmadı. Yenidən cəhd edin.")}btn.disabled=false};
+  g("xabs").onclick=()=>{const v=g("xabm").value.trim();if(!v){toast("Mesaj boş ola bilməz");return}abSave(v,g("xabs"))};
+  g("xabd").onclick=()=>{g("xabm").value=DEF_ABMSG;abSave("",g("xabd"))};
   g("xpo").onclick=()=>{PANEL_KEY="";lsSet(LK.tkey,"");TU.list=null;stack.length=0;boot()};
   const wireA=root=>root.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>tAct(b.dataset.a,b.dataset.t,b.dataset.v==="1",+b.dataset.m||0));
   /* 🔎 axtarış: yalnız siyahı yenilənir — sahə və klaviatura toxunulmaz qalır (rəqəmlər rahat yazılır) */
@@ -1253,6 +1259,7 @@ async function pvShow(){const k=lsGet(LK.pv,"home");pvBar();window.scrollTo(0,0)
 /* words edited in the S&E editor are kept in the Google Sheet; every phone downloads the new list once */
 async function syncCfg(){if(!SHEET_URL)return;
   try{const o=await api({a:"cfg"});if(!o||!o.ok)return;const c=o.cfg||{};noteTake(c.note||null);if(Array.isArray(c.apps))appsTake(c.apps);
+    if(typeof c.abmsg==="string")DB.cfg.abmsg=c.abmsg;
     if(c.link&&c.link!==DB.cfg.link){DB.cfg.link=c.link;try{document.getElementById("xlink").href=c.link}catch(e){}}
     const have=lsGet("miq-vocab-ver",0);
     if(c.ver&&c.ver!==have){const v=await api({a:"vocab"});if(v&&v.ok&&v.vocab){try{localStorage.setItem("miq-vocab",v.vocab);lsSet("miq-vocab-ver",v.ver)}catch(e){}if(!DIRTY)location.reload()}}

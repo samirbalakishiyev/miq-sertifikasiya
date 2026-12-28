@@ -3,15 +3,15 @@
    My New Vocabulary ilə eyni qayda:
    • hər kəs bir dəfə qeydiyyatdan keçir (ad, soyad, telefon)
    • qeydiyyatdan 3 gün sonra avtomatik bloklanır
-   • müəllim panelində "💳 Ödəniş edib" basılanda blok açılır və 6 ay bloklanmır
+   • müəllim panelində "💳 Ödəniş edib" basılanda müddət seçilir (2 / 6 / 9 / 12 ay), blok açılır və həmin müddət bloklanmır
    • müəllimlər heç vaxt bloklanmır
    QURAŞDIRMA: README.md-dəki addımlara baxın.
    ===================================================================== */
-const ADMIN_PASS = 'BURAYA-PANEL-SIFRESI'; /* 🔐 Müəllim panelinin şifrəsi — buraya özünüz yazın */
-const PDF_KEY = 'BURAYA-PDF-ACARI'; /* 📄 Topic Vocabulary PDF açarı — Samir müəllimə göndərilən Kod.gs-də yazılıb */
+const ADMIN_PASS = 'SE@057'; /* 🔐 Müəllim panelinin şifrəsi — buraya özünüz yazın */
+const PDF_KEY = '5baa173ba6775b253ebfd154d5dd7a2965a51fabf4d4b6406507cc0785897c57'; /* 📄 Topic Vocabulary PDF açarı — Samir müəllimə göndərilən Kod.gs-də yazılıb */
 const TRIAL_DAYS = 3, PAY_MONTHS = 6;
 const DAY = 864e5;
-const UL = ['Telefon', 'Ad', 'Soyad', 'Qeydiyyat tarixi', 'Son giriş', 'Bloklanıb', 'Blok növü', 'Ödəniş tarixi', 'Müəllim', 'İstisna', 'Cihaz', 'PDF icazəsi', 'İrəliləyiş'];
+const UL = ['Telefon', 'Ad', 'Soyad', 'Qeydiyyat tarixi', 'Son giriş', 'Bloklanıb', 'Blok növü', 'Ödəniş tarixi', 'Müəllim', 'İstisna', 'Cihaz', 'PDF icazəsi', 'İrəliləyiş', 'Müddət (ay)'];
 const pdfKeyOk = () => PDF_KEY && PDF_KEY.indexOf('BURAYA') < 0 ? PDF_KEY : '';
 const DF = 'dd.mm.yyyy hh:mm';
 
@@ -19,6 +19,8 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 const ms = x => x instanceof Date ? x.getTime() : (+x || 0);
 const isTrue = x => x === true || /^(true|bəli|beli|yes|1)$/i.test(String(x).trim());
 const cleanTel = t => String(t || '').replace(/\D/g, '').replace(/^994/, '').replace(/^0/, '').slice(0, 9);
+const PAY_OPTS = [2, 3, 6, 9, 12]; /* 2 ay = 10 AZN, 6 ay = 20 AZN (3 köhnə abunəçilər üçün saxlanılıb) */
+const payMonths = r => PAY_OPTS.indexOf(+r[13]) >= 0 ? +r[13] : PAY_MONTHS; /* 💳 abunə müddəti: 2 / 6 / 9 / 12 ay */
 function addMonths(t, n) { const d = new Date(t); d.setMonth(d.getMonth() + n); return d.getTime(); }
 
 /* panel açarı: kodda saxlanmır, ilk dəfə avtomatik yaradılır */
@@ -41,13 +43,13 @@ function allRows(s) {
   return n > 0 ? s.getRange(2, 1, n, UL.length).getValues() : [];
 }
 function findRow(v, tel) { for (let i = 0; i < v.length; i++) if (cleanTel(v[i][0]) === tel) return i; return -1; }
-const toObj = r => ({ tel: cleanTel(r[0]), ad: String(r[1]), soyad: String(r[2]), qeyd: ms(r[3]), son: ms(r[4]), blok: isTrue(r[5]), ab: String(r[6] || ''), pay: ms(r[7]), tch: isTrue(r[8]), ex: isTrue(r[9]), pdf: isTrue(r[11]), prog: String(r[12] || '') });
+const toObj = r => ({ tel: cleanTel(r[0]), ad: String(r[1]), soyad: String(r[2]), qeyd: ms(r[3]), son: ms(r[4]), blok: isTrue(r[5]), ab: String(r[6] || ''), pay: ms(r[7]), tch: isTrue(r[8]), ex: isTrue(r[9]), pdf: isTrue(r[11]), prog: String(r[12] || ''), pm: payMonths(r) });
 
 /* qayda: bloklanıbmı? (lazım olsa sətri yeniləyir) */
 function ruleBlocked(r, now) {
   if (isTrue(r[8])) return false;                                   /* müəllim */
   const pay = ms(r[7]);
-  if (pay && now < addMonths(pay, PAY_MONTHS)) return isTrue(r[5]) && r[6] === 'əl'; /* ödəniş edib: yalnız əl ilə blok */
+  if (pay && now < addMonths(pay, payMonths(r))) return isTrue(r[5]) && r[6] === 'əl'; /* ödəniş edib: yalnız əl ilə blok */
   if (isTrue(r[5])) return true;
   if (isTrue(r[9])) return false;                                   /* istisna */
   if (now - ms(r[3]) >= TRIAL_DAYS * DAY) { r[5] = true; r[6] = pay ? 'müddət' : 'avto'; return true; }
@@ -69,7 +71,7 @@ function ping(o, now) {
     const j = dev ? v.findIndex(x => String(x[10]) === dev) : -1;   /* eyni cihaz, yeni nömrə: köhnə hesabın vəziyyəti keçir */
     const same = j >= 0 ? v[j] : null;
     r = ["'" + tel, String(o.ad || '').slice(0, 60), String(o.soyad || '').slice(0, 60), dt(same ? ms(same[3]) : (+o.qeyd && +o.qeyd <= now ? +o.qeyd : now)), new Date(now),
-      same ? isTrue(same[5]) : false, same ? String(same[6] || '') : '', same ? same[7] : '', false, false, dev, false, ''];
+      same ? isTrue(same[5]) : false, same ? String(same[6] || '') : '', same ? same[7] : '', false, false, dev, false, '', same ? (same[13] || '') : ''];
     i = v.length; v.push(r);
   } else { r = v[i]; r[4] = new Date(now); if (!r[10] && o.dev) r[10] = String(o.dev).slice(0, 20); r[0] = "'" + tel; }
   const b = ruleBlocked(r, now);
@@ -84,7 +86,8 @@ function setUser(o, now) {
   if (i < 0) return { ok: false, error: 'tel' };
   const r = v[i]; r[0] = "'" + cleanTel(r[0]);
   if (o.a === 'del') { s.deleteRow(i + 2); return { ok: true }; }
-  if (o.a === 'pay') { if (o.v) { r[7] = new Date(now); r[5] = false; r[6] = ''; } else { r[7] = ''; } }
+  if (o.a === 'pay') { if (o.v) { r[7] = new Date(now); r[13] = PAY_OPTS.indexOf(+o.m) >= 0 ? +o.m : PAY_MONTHS; r[5] = false; r[6] = ''; } else { r[7] = ''; r[13] = ''; } }
+  if (o.a === 'pm') { if (PAY_OPTS.indexOf(+o.m) < 0) return { ok: false, error: 'm' }; r[13] = +o.m; if (r[6] === 'müddət') { r[5] = false; r[6] = ''; } }
   if (o.a === 'block') { r[5] = !!o.v; r[6] = o.v ? 'əl' : ''; if (!o.v) r[9] = true; }
   if (o.a === 'tch') { r[8] = !!o.v; if (o.v) { r[5] = false; r[6] = ''; } }
   if (o.a === 'pdf') { r[11] = !!o.v; }                      /* 📄 PDF icazəsi */
@@ -180,7 +183,7 @@ function rqxSet(m) {
 }
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.a === 'cfg') return out({ ok: true, cfg: cfgGet() });
+  if (p.a === 'cfg') { const c = cfgGet(); delete c.notes; return out({ ok: true, cfg: c }); } /* elan arxivi yalnız müəllimə */
   if (p.a === 'vocab') { const c = cfgGet(); return out({ ok: true, ver: c.ver || 0, vocab: vocabGet() }); }
   if (p.a === 'rqx') return out({ ok: true, x: rqxGet() });
   return out({ ok: true, app: 'MİQ və Sertifikasiya Hazırlığı' });
@@ -223,10 +226,19 @@ function doPost(e) {
     if (o.a === 'rqset') { const m = rqxGet(), id = String(o.id || '').slice(0, 120); if (!id) return out({ ok: false, error: 'id' });
       if (o.v) m[id] = o.v; else delete m[id]; rqxSet(m); return out({ ok: true }); }
     if (o.a === 'pdfk') return out({ ok: true, pk: pdfKeyOk() });
-    if (['pay', 'block', 'tch', 'ren', 'del', 'pdf'].indexOf(o.a) >= 0) return out(setUser(o, now));
+    if (['pay', 'pm', 'block', 'tch', 'ren', 'del', 'pdf'].indexOf(o.a) >= 0) return out(setUser(o, now));
     if (o.a === 'cfg') { const c = cfgGet(); if (typeof o.link === 'string') c.link = o.link.slice(0, 300);
-      if (o.note !== undefined) c.note = o.note ? { on: o.note.on !== false, t: String(o.note.t || '').slice(0, 40), x: String(o.note.x || '').slice(0, 600), at: +o.note.at || now } : null;
-      cfgSet(c); return out({ ok: true }); }
+      if (typeof o.abmsg === 'string') c.abmsg = o.abmsg.slice(0, 3000); /* 📩 abunə mesajı */
+      if (o.note !== undefined) {
+        const n = o.note ? { on: o.note.on !== false, t: String(o.note.t || '').slice(0, 40), x: String(o.note.x || '').slice(0, 2000), at: +o.note.at || now } : null;
+        const L = Array.isArray(c.notes) ? c.notes : [], same = (a, b) => a && b && a.t === b.t && a.x === b.x;
+        if (c.note && c.note.x && !same(c.note, n)) L.unshift({ t: c.note.t, x: c.note.x, at: +c.note.at || now }); /* 📚 köhnə elan arxivə düşür */
+        c.notes = L.filter((x, i) => !same(x, n) && L.findIndex(y => same(x, y)) === i).slice(0, 50);
+        c.note = n;
+      }
+      if (o.ndel) { const id = +o.ndel; c.notes = (c.notes || []).filter(x => +x.at !== id); if (c.note && +c.note.at === id && c.note.on === false) c.note = null; }
+      if (Array.isArray(o.apps)) c.apps = o.apps.slice(0, 30).map(x => ({ e: String(x.e || '').slice(0, 8), t: String(x.t || '').slice(0, 60), u: String(x.u || '').slice(0, 300), d: String(x.d || '').slice(0, 120) })).filter(x => x.t && /^https?:\/\//i.test(x.u)); /* 🔗 Digər tətbiqlərimiz */
+      cfgSet(c); return out({ ok: true, notes: c.notes || [], note: c.note || null, apps: c.apps || [] }); }
     if (o.a === 'vocab') { const t = String(o.vocab || ''); JSON.parse(t); vocabSet(t); const c = cfgGet(); c.ver = now; cfgSet(c); return out({ ok: true, ver: now }); }
     return out({ ok: false, error: 'a' });
   } catch (x) { return out({ ok: false, error: String(x && x.message || x) }); }
@@ -318,7 +330,7 @@ function psSum_(tel, map) {
   });
   o.dk = Object.keys(S.dk || {}).length;
   const us = usersSheet(), rows = allRows(us), i = findRow(rows, tel);
-  if (i >= 0) us.getRange(i + 2, UL.length).setValue(JSON.stringify(o));
+  if (i >= 0) us.getRange(i + 2, 13).setValue(JSON.stringify(o)); /* 13 = İrəliləyiş */
 }
 function psUserOK_(tel) { tel = cleanTel(tel); return tel.length === 9 && findRow(allRows(usersSheet()), tel) >= 0; }
 
