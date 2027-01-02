@@ -2,14 +2,14 @@
    MİQ və Sertifikasiya Hazırlığı — Google Apps Script (server)
    My New Vocabulary ilə eyni qayda:
    • hər kəs bir dəfə qeydiyyatdan keçir (ad, soyad, telefon)
-   • qeydiyyatdan 3 gün sonra avtomatik bloklanır
+   • qeydiyyatdan 5 gün sonra avtomatik bloklanır
    • müəllim panelində "💳 Ödəniş edib" basılanda müddət seçilir (3 / 6 / 9 / 12 ay), blok açılır və həmin müddət bloklanmır
    • müəllimlər heç vaxt bloklanmır
    QURAŞDIRMA: README.md-dəki addımlara baxın.
    ===================================================================== */
 const ADMIN_PASS = 'SE@057'; /* 🔐 Müəllim panelinin şifrəsi — buraya özünüz yazın */
 const PDF_KEY = '5baa173ba6775b253ebfd154d5dd7a2965a51fabf4d4b6406507cc0785897c57'; /* 📄 Topic Vocabulary PDF açarı — Samir müəllimə göndərilən Kod.gs-də yazılıb */
-const TRIAL_DAYS = 3, PAY_MONTHS = 6;
+const TRIAL_DAYS = 5, PAY_MONTHS = 6;
 const DAY = 864e5;
 const UL = ['Telefon', 'Ad', 'Soyad', 'Qeydiyyat tarixi', 'Son giriş', 'Bloklanıb', 'Blok növü', 'Ödəniş tarixi', 'Müəllim', 'İstisna', 'Cihaz', 'PDF icazəsi', 'İrəliləyiş', 'Müddət (ay)', 'Abunə mesajı göndərilib'];
 const pdfKeyOk = () => PDF_KEY && PDF_KEY.indexOf('BURAYA') < 0 ? PDF_KEY : '';

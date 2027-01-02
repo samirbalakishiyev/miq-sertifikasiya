@@ -955,7 +955,7 @@ async function saveAll(btn){const old=btn?btn.textContent:"";if(btn){btn.disable
    SHEET_URL = Google Apps Script web app (GitHub version). Empty = design preview with sample data. */
 const SHEET_URL="https://script.google.com/macros/s/AKfycbxumomqXQGGqPCPt_laQtZl1BennUQQDExi4jEHVUXXY063lXdaG6kE1p1hMN2fytw8_A/exec";
 const PREVIEW=!SHEET_URL;
-const TRIAL_DAYS=3,PAY_MONTHS=6,PRICE="20 AZN";
+const TRIAL_DAYS=5,PAY_MONTHS=6,PRICE="20 AZN";
 const SAMIR_TEL="557958625";
 const PW_HASH="0cfd1201fadbf52a2b34e18e0db75cf4ef7692a37b5267e5ad565d9c6bb8340b";
 const DB=(()=>{try{return JSON.parse(document.getElementById("sd").textContent)}catch(e){return null}})()||{};
@@ -1177,8 +1177,8 @@ async function tUsers(reload){
     catch(e){TU.err=String(e&&e.message)==="key"?"Panel açarı səhvdir — çıxış edib yenidən daxil olun.":"Siyahı yüklənmədi. İnterneti yoxlayın.";TU.list=TU.list||[]}}
   const L=TU.list,q=TU.q.trim().toLowerCase(),qd=q.replace(/\D/g,"");
   const cnt=f=>L.filter(u=>!f||uSt2(u)===f).length;
-  const rows=L.filter(u=>q?((u.ad+" "+u.soyad).toLowerCase().includes(q)||(qd&&u.tel.includes(qd))):(!TU.f||uSt2(u)===TU.f)).sort((a,b)=>(+b.son||0)-(+a.son||0));
-  const filt=()=>{const q=TU.q.trim().toLowerCase(),qd=q.replace(/\D/g,"");return L.filter(u=>q?((u.ad+" "+u.soyad).toLowerCase().includes(q)||(qd&&u.tel.includes(qd))):(!TU.f||uSt2(u)===TU.f)).sort((a,b)=>(+b.son||0)-(+a.son||0))};
+  const rows=L.filter(u=>q?((u.ad+" "+u.soyad).toLowerCase().includes(q)||(qd&&u.tel.includes(qd))):(!TU.f||uSt2(u)===TU.f)).sort((a,b)=>(!!a.mg-!!b.mg)||((+b.son||0)-(+a.son||0)));
+  const filt=()=>{const q=TU.q.trim().toLowerCase(),qd=q.replace(/\D/g,"");return L.filter(u=>q?((u.ad+" "+u.soyad).toLowerCase().includes(q)||(qd&&u.tel.includes(qd))):(!TU.f||uSt2(u)===TU.f)).sort((a,b)=>(!!a.mg-!!b.mg)||((+b.son||0)-(+a.son||0)))};
   const listOf=rows=>rows.map(u=>{const t=esc(u.tel),pd=isPaid(u)&&!u.tch;return `<div class="titem${u.blok&&!u.tch?" isblk":""}">
      <div class="nm2${pd?" paid":""}">${pd?"💳 ":""}${esc(u.ad+" "+u.soyad)}</div><div>${uTags(u)}</div>
      <small>📱 +994 ${fmtTel(u.tel)}</small><small>Qeydiyyat: ${dOnly(u.qeyd)} · Son giriş: ${sbDT(u.son)}${sbDevHTML(u)}</small>${progHTML(u)}
